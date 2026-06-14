@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Booth's Algorithm — Register Trace</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --bg:#0c0f14;
+    --panel:#141923;
+    --panel-2:#1b212c;
+    --mono-bg:#0f141b;
+    --border:#2a313e;
+    --text:#e8ecf2;
+    --text-dim:#8b96a8;
+    --c-init:#8b96a8;
+    --c-hold:#5a9bd4;
+    --c-sub:#e0685c;
+    --c-add:#5cb87f;
+    --c-shift:#f0a83a;
+    --radius:10px;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--bg);
+    color:var(--text);
+    font-family:'Inter',system-ui,sans-serif;
+    line-height:1.5;
+  }
+  .page{max-width:1000px;margin:0 auto;padding:32px 20px 80px;}
+
+  /* ---------- Header ---------- */
+  .eyebrow{
+    font-family:'Space Grotesk',sans-serif;
+    text-transform:uppercase;
+    letter-spacing:.18em;
+    font-size:.72rem;
+    font-weight:600;
+    color:var(--c-shift);
+  }
+  h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:clamp(1.7rem,4vw,2.5rem);
+    font-weight:700;
+    margin:6px 0 10px;
+    letter-spacing:-.01em;
+  }
+  .subtitle{color:var(--text-dim);font-size:.95rem;max-width:58ch;}
+
+  /* ---------- Cards ---------- */
+  .card{
+    background:var(--panel);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    padding:20px;
+    margin-top:20px;
+  }
+  .card h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:.95rem;
+    text-transform:uppercase;
+    letter-spacing:.1em;
+    color:var(--text-dim);
+    margin:0 0 14px;
+    font-weight:600;
+  }
+
+  /* ---------- Inputs ---------- */
+  .input-row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;}
+  .input-group{display:flex;flex-direction:column;gap:6px;}
+  .input-group label{font-size:.78rem;color:var(--text-dim);}
+  .input-group small{color:var(--text-dim);font-size:.72rem;}
+  input[type=number]{
+    background:var(--mono-bg);
+    border:1px solid var(--border);
+    color:var(--text);
+    font-family:'JetBrains Mono',monospace;
+    font-size:1.15rem;
+    padding:9px 12px;
+    border-radius:7px;
+    width:115px;
+  }
+  input[type=number]:focus{outline:2px solid var(--c-shift);outline-offset:1px;}
+  .run-btn{
+    background:var(--c-shift);
+    color:#1a1306;
+    font-weight:700;
+    font-family:'Space Grotesk',sans-serif;
+    border:none;
+    border-radius:7px;
+    padding:11px 24px;
+    font-size:.95rem;
+    cursor:pointer;
+    transition:transform .15s;
+  }
+  .run-btn:hover{transform:translateY(-1px);}
+  .run-btn:active{transform:translateY(0);}
+  .error-msg{color:var(--c-sub);font-size:.85rem;margin-top:10px;}
+
+  /* ---------- Conversion strip ---------- */
+  .conv-row{
+    display:flex;justify-content:space-between;align-items:baseline;
+    padding:8px 0;border-bottom:1px dashed var(--border);flex-wrap:wrap;gap:8px;
+  }
+  .conv-row:last-child{border-bottom:none;}
+  .conv-label{
+    font-size:.78rem;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em;
+    min-width:200px;
+  }
+  .conv-val{font-family:'JetBrains Mono',monospace;font-size:1.05rem;letter-spacing:.12em;text-align:right;}
+  .conv-val .dec{color:var(--text-dim);letter-spacing:0;margin-right:10px;font-size:.85rem;}
+  .conv-val .neg{color:var(--c-sub);}
+
+  /* ---------- Register view ---------- */
+  .register-strip{
+    display:flex;gap:26px;align-items:flex-start;overflow-x:auto;padding-bottom:8px;
+  }
+  .reg-group{display:flex;flex-direction:column;gap:8px;flex-shrink:0;}
+  .group-label{
+    font-family:'Space Grotesk',sans-serif;font-size:.7rem;text-transform:uppercase;
+    letter-spacing:.12em;color:var(--text-dim);
+  }
+  .bit-row{display:flex;gap:3px;}
+  .bit-col{display:flex;flex-direction:column;align-items:center;gap:4px;}
+  .bit-tag{font-family:'JetBrains Mono',monospace;font-size:.68rem;color:var(--text-dim);}
+  .bit{
+    width:34px;height:34px;display:flex;align-items:center;justify-content:center;
+    background:var(--mono-bg);border:1px solid var(--border);border-radius:6px;
+    font-family:'JetBrains Mono',monospace;font-weight:700;font-size:1.05rem;
+  }
+  /* sign bit highlight */
+  .bit.sign{border-color:#7c5ea8;box-shadow:0 0 0 1px #7c5ea8 inset;}
+  .bit.q1q0{border-color:var(--hl-color,var(--c-shift));box-shadow:0 0 0 1px var(--hl-color,var(--c-shift)) inset;}
+  .bit-changed{animation:pulse .7s ease;}
+  @keyframes pulse{
+    0%{background:var(--c-shift);color:#1a1306;transform:scale(1.18);}
+    100%{background:var(--mono-bg);color:var(--text);transform:scale(1);}
+  }
+  .reg-dec{font-family:'JetBrains Mono',monospace;font-size:.72rem;color:var(--text-dim);margin-top:2px;}
+
+  .shift-rail{
+    height:5px;border-radius:3px;margin-top:16px;
+    background:repeating-linear-gradient(90deg, var(--c-shift) 0 10px, transparent 10px 20px);
+    background-size:28px 100%;opacity:0;transition:opacity .25s;
+  }
+  .shift-rail.active{opacity:1;animation:conveyor 1s linear infinite;}
+  @keyframes conveyor{from{background-position:0 0;}to{background-position:28px 0;}}
+
+  /* ---------- Remark banner ---------- */
+  .remark{
+    display:flex;gap:12px;align-items:flex-start;
+    padding:14px 16px;border-radius:8px;
+    border-left:4px solid var(--type-color,var(--c-init));
+    background:var(--panel-2);margin-top:18px;
+  }
+  .remark .badge{
+    font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:.66rem;
+    letter-spacing:.12em;padding:4px 9px;border-radius:4px;
+    background:var(--type-color,var(--c-init));color:#0c0f14;white-space:nowrap;flex-shrink:0;
+  }
+  .remark p{margin:0;font-size:.92rem;}
+
+  /* ---------- Controls ---------- */
+  .controls{display:flex;align-items:center;gap:10px;margin-top:18px;flex-wrap:wrap;}
+  .controls button{
+    background:var(--panel-2);border:1px solid var(--border);color:var(--text);
+    padding:9px 16px;border-radius:7px;cursor:pointer;font-family:'Inter',sans-serif;
+    font-weight:500;font-size:.88rem;transition:border-color .15s;
+  }
+  .controls button:hover:not(:disabled){border-color:var(--c-shift);}
+  .controls button:disabled{opacity:.35;cursor:not-allowed;}
+  .step-indicator{
+    font-family:'JetBrains Mono',monospace;color:var(--text-dim);font-size:.85rem;
+    margin-left:auto;
+  }
+
+  /* ---------- Legend ---------- */
+  .legend{display:flex;flex-wrap:wrap;gap:14px;}
+  .legend-item{display:flex;align-items:center;gap:8px;font-size:.82rem;color:var(--text-dim);}
+  .legend-dot{width:11px;height:11px;border-radius:50%;flex-shrink:0;}
+  .legend-rule{font-family:'JetBrains Mono',monospace;color:var(--text);}
+
+  /* ---------- Table ---------- */
+  .table-wrap{overflow-x:auto;margin-top:6px;}
+  table{width:100%;border-collapse:collapse;font-size:.83rem;min-width:640px;}
+  th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--border);white-space:nowrap;}
+  th{
+    color:var(--text-dim);font-family:'Space Grotesk',sans-serif;font-size:.66rem;
+    text-transform:uppercase;letter-spacing:.1em;font-weight:600;
+  }
+  td.bits{font-family:'JetBrains Mono',monospace;letter-spacing:.12em;}
+  td.remark-cell{white-space:normal;min-width:280px;color:var(--text-dim);font-size:.8rem;}
+  tbody tr{cursor:pointer;transition:background .1s;}
+  tbody tr:hover{background:var(--panel-2);}
+  tbody tr.current{background:var(--panel-2);box-shadow:inset 3px 0 0 var(--c-shift);}
+  .type-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;vertical-align:middle;}
+
+  @media (max-width:520px){
+    .bit{width:26px;height:26px;font-size:.9rem;}
+    .register-strip{gap:16px;}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header>
+    <div class="eyebrow">Computer Arithmetic · Register Trace</div>
+    <h1>Booth's Algorithm Visualizer</h1>
+    <p class="subtitle">
+      Enter any two integers (positive <em>or</em> negative). The accumulator (A) and multiplier (Q, with extra
+      bit Q₀) use signed two's‑complement arithmetic throughout — negative inputs are handled natively.
+    </p>
+  </header>
+
+  <!-- Inputs -->
+  <div class="card">
+    <h2>Inputs</h2>
+    <div class="input-row">
+      <div class="input-group">
+        <label for="inputA">A — multiplier</label>
+        <input type="number" id="inputA" value="-7" min="-99" max="99" step="1" />
+        <small>integer, −99 to 99</small>
+      </div>
+      <div class="input-group">
+        <label for="inputB">B — multiplicand (M)</label>
+        <input type="number" id="inputB" value="3" min="-99" max="99" step="1" />
+        <small>integer, −99 to 99</small>
+      </div>
+      <button class="run-btn" id="runBtn">Run</button>
+    </div>
+    <div class="error-msg" id="errorMsg" style="display:none;"></div>
+  </div>
+
+  <!-- Binary conversions -->
+  <div class="card">
+    <h2>Binary setup</h2>
+    <div id="conversions"></div>
+  </div>
+
+  <!-- Register trace -->
+  <div class="card">
+    <h2>Register trace</h2>
+    <div class="register-strip" id="registerStrip"></div>
+    <div class="shift-rail" id="shiftRail"></div>
+    <div class="remark" id="remark">
+      <span class="badge" id="remarkBadge">—</span>
+      <p id="remarkText">Press Run to start.</p>
+    </div>
+    <div class="controls">
+      <button id="resetBtn">⟲ Reset</button>
+      <button id="prevBtn">◀ Prev</button>
+      <button id="nextBtn">Next ▶</button>
+      <button id="playBtn">▶ Auto</button>
+      <span class="step-indicator" id="stepIndicator"></span>
+    </div>
+  </div>
+
+  <!-- Legend -->
+  <div class="card">
+    <h2>Decision rules</h2>
+    <div class="legend">
+      <div class="legend-item"><span class="legend-dot" style="background:var(--c-init)"></span>Init — A = 0, Q = two's‑complement(A), Q₀ = 0</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--c-hold)"></span><span class="legend-rule">Q₁Q₀ = 00 / 11</span> → no operation, then shift</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--c-sub)"></span><span class="legend-rule">Q₁Q₀ = 10</span> → A = A − M, then shift</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--c-add)"></span><span class="legend-rule">Q₁Q₀ = 01</span> → A = A + M, then shift</div>
+      <div class="legend-item"><span class="legend-dot" style="background:var(--c-shift)"></span>Shift — arithmetic right shift of [A, Q, Q₀]; sign bit preserved</div>
+    </div>
+  </div>
+
+  <!-- Step log -->
+  <div class="card">
+    <h2>Step log</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr id="tableHead"></tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  /* =====================================================================
+     GLOBAL HELPERS
+     ===================================================================== */
+  const subDigits = ['₀','₁','₂','₃','₄','₅','₆','₇','₈','₉'];
+  function sub(num){ return String(num).split('').map(d => subDigits[+d]).join(''); }
+
+  /** Render an unsigned integer as an n-bit binary string. */
+  function bstr(u, n){ return u.toString(2).padStart(n, '0'); }
+
+  /**
+   * Signed → unsigned two's complement (n bits).
+   * Works correctly for any sign of s, since JS % preserves sign.
+   */
+  function s2u(s, n){ return ((s % (1 << n)) + (1 << n)) % (1 << n); }
+
+  /** Unsigned n-bit two's complement → signed integer. */
+  function u2s(u, n){ return u >= (1 << (n - 1)) ? u - (1 << n) : u; }
+
+  /** Render a signed integer as an n-bit two's-complement binary string. */
+  function bstrSigned(s, n){ return bstr(s2u(s, n), n); }
+
+  /* =====================================================================
+     TYPE METADATA
+     ===================================================================== */
+  const TYPE_COLOR = {
+    init  : 'var(--c-init)',
+    hold  : 'var(--c-hold)',
+    sub   : 'var(--c-sub)',
+    add   : 'var(--c-add)',
+    shift : 'var(--c-shift)'
+  };
+  const TYPE_LABEL = {
+    init  : 'INIT',
+    hold  : 'HOLD',
+    sub   : 'SUBTRACT',
+    add   : 'ADD',
+    shift : 'SHIFT'
+  };
+
+  /* =====================================================================
+     ALGORITHM
+     ===================================================================== */
+  function computeSteps(A, B){
+    const product = A * B;
+
+    /*
+     * Choose the minimum register width n such that A, B, and their
+     * product all fit in n-bit signed two's complement:
+     *   valid range  →  [ -2^(n-1),  2^(n-1) - 1 ]
+     *
+     * Because Booth's algorithm is exact in this representation, Q will
+     * hold the signed two's-complement product at the end, and A will
+     * contain its sign extension (all-0s for positive, all-1s for negative).
+     */
+    let n = 2;
+    while (
+      A       < -(1 << (n - 1)) || A       >= (1 << (n - 1)) ||
+      B       < -(1 << (n - 1)) || B       >= (1 << (n - 1)) ||
+      product < -(1 << (n - 1)) || product >= (1 << (n - 1))
+    ) n++;
+
+    const M    = B;              // keep as signed decimal — arithmetic uses it directly
+    const mask = (1 << n) - 1;
+
+    // Q is initialised to the two's-complement representation of the multiplier A.
+    let accBits = 0, qBits = s2u(A, n), q0 = 0;
+    const steps = [];
+
+    steps.push({
+      kind: 'init', typeKey: 'init',
+      accBits, qBits, q0,
+      remark: `Initial values — A = ${'0'.repeat(n)} (0), ` +
+              `Q = ${bstrSigned(A, n)} (two's complement of ${A}), Q₀ = 0. ` +
+              `M = ${bstrSigned(M, n)} (${M}).`
+    });
+
+    for (let i = 1; i <= n; i++){
+      const q1      = qBits & 1;          // LSB of Q  (= Q₁ in Booth's notation)
+      const accDec  = u2s(accBits, n);    // current accumulator as signed integer
+      let opAccBits = accBits, typeKey, remark;
+
+      if (q1 === q0){
+        typeKey = 'hold';
+        remark  = `Step ${i} — Q₁Q₀ = ${q1}${q0} → no arithmetic operation (A stays at ${accDec}).`;
+      } else if (q1 === 1 && q0 === 0){
+        typeKey   = 'sub';
+        opAccBits = s2u(accDec - M, n);
+        remark    = `Step ${i} — Q₁Q₀ = 10 → A = A − M = ${accDec} − (${M}) = ${u2s(opAccBits, n)}.`;
+      } else {
+        typeKey   = 'add';
+        opAccBits = s2u(accDec + M, n);
+        remark    = `Step ${i} — Q₁Q₀ = 01 → A = A + M = ${accDec} + (${M}) = ${u2s(opAccBits, n)}.`;
+      }
+
+      steps.push({ kind: 'op', typeKey, step: i, accBits: opAccBits, qBits, q0, remark, q1 });
+
+      /* Arithmetic right shift of [A | Q | Q₀] as one unit */
+      const newQ0      = qBits & 1;
+      const newQBits   = ((qBits >> 1) | ((opAccBits & 1) << (n - 1))) & mask;
+      const signBit    = (opAccBits >> (n - 1)) & 1;
+      const newAccBits = ((opAccBits >> 1) | (signBit << (n - 1))) & mask;
+
+      let shiftRemark = `Step ${i} — arithmetic right shift: [A, Q, Q₀] each move one bit right; ` +
+                        `sign bit of A (${signBit}) is replicated.`;
+      if (i === n){
+        const finalQ   = u2s(newQBits, n);
+        const finalA   = u2s(newAccBits, n);
+        shiftRemark   += ` All ${n} bits processed — Q = ${finalQ}` +
+                         `${finalA !== 0 ? `, A = ${finalA} (sign extension)` : ''}.` +
+                         ` Product = ${A} × ${B} = ${product} ✓`;
+      }
+
+      steps.push({
+        kind: 'shift', typeKey: 'shift', step: i,
+        accBits: newAccBits, qBits: newQBits, q0: newQ0, remark: shiftRemark
+      });
+
+      accBits = newAccBits; qBits = newQBits; q0 = newQ0;
+    }
+
+    return { steps, n, M, A, B, product };
+  }
+
+  /* =====================================================================
+     APP STATE
+     ===================================================================== */
+  let RESULT = null;
+  let IDX    = 0;
+  let PLAYING = false;
+  let TIMER   = null;
+
+  const els = {
+    inputA       : document.getElementById('inputA'),
+    inputB       : document.getElementById('inputB'),
+    runBtn       : document.getElementById('runBtn'),
+    errorMsg     : document.getElementById('errorMsg'),
+    conversions  : document.getElementById('conversions'),
+    registerStrip: document.getElementById('registerStrip'),
+    shiftRail    : document.getElementById('shiftRail'),
+    remark       : document.getElementById('remark'),
+    remarkBadge  : document.getElementById('remarkBadge'),
+    remarkText   : document.getElementById('remarkText'),
+    resetBtn     : document.getElementById('resetBtn'),
+    prevBtn      : document.getElementById('prevBtn'),
+    nextBtn      : document.getElementById('nextBtn'),
+    playBtn      : document.getElementById('playBtn'),
+    stepIndicator: document.getElementById('stepIndicator'),
+    tableHead    : document.getElementById('tableHead'),
+    tableBody    : document.getElementById('tableBody'),
+  };
+
+  /* =====================================================================
+     VALIDATE & RUN
+     ===================================================================== */
+  function validate(){
+    const A = parseInt(els.inputA.value, 10);
+    const B = parseInt(els.inputB.value, 10);
+    if (isNaN(A) || isNaN(B) || A < -99 || A > 99 || B < -99 || B > 99){
+      els.errorMsg.textContent = 'Please enter integers between −99 and 99 for both A and B.';
+      els.errorMsg.style.display = 'block';
+      return null;
+    }
+    els.errorMsg.style.display = 'none';
+    return { A, B };
+  }
+
+  function run(){
+    const v = validate();
+    if (!v) return;
+    stopPlay();
+    RESULT = computeSteps(v.A, v.B);
+    IDX    = 0;
+    renderConversions();
+    renderTableHead();
+    renderTableBody();
+    renderStep();
+  }
+
+  /* =====================================================================
+     RENDER: CONVERSIONS
+     ===================================================================== */
+  function renderConversions(){
+    const { A, B, M, n, product } = RESULT;
+
+    function signedRow(label, val){
+      const bits    = bstrSigned(val, n);
+      const isNeg   = val < 0;
+      // colour the MSB (sign bit) for negative numbers so the pattern is obvious
+      const msbHtml = isNeg
+        ? `<span class="neg">${bits[0]}</span>${bits.slice(1)}`
+        : bits;
+      return `
+        <div class="conv-row">
+          <span class="conv-label">${label}</span>
+          <span class="conv-val"><span class="dec">${val}</span>${msbHtml}</span>
+        </div>`;
+    }
+
+    els.conversions.innerHTML =
+      signedRow('A — multiplier (initial Q)', A) +
+      signedRow('B — multiplicand M', B) +
+      signedRow('A × B — expected result', product) +
+      `<div class="conv-row">
+         <span class="conv-label">Register width</span>
+         <span class="conv-val">n = ${n} bits &nbsp;(signed two's complement)</span>
+       </div>`;
+  }
+
+  /* =====================================================================
+     RENDER: TABLE
+     ===================================================================== */
+  function renderTableHead(){
+    const { n } = RESULT;
+    let cells = '<th>Step</th><th>Type</th>';
+    for (let p = n; p >= 1; p--) cells += `<th>A${sub(p)}</th>`;
+    for (let p = n; p >= 1; p--) cells += `<th>Q${sub(p)}</th>`;
+    cells += '<th>Q₀</th><th>Remark</th>';
+    els.tableHead.innerHTML = cells;
+  }
+
+  function renderTableBody(){
+    const { steps, n } = RESULT;
+    let rows = '';
+    steps.forEach((s, i) => {
+      const accStr = bstr(s.accBits, n).split('');
+      const qStr   = bstr(s.qBits,   n).split('');
+      const label  = s.kind === 'init' ? '0' : `${s.step}${s.kind === 'op' ? 'a' : 'b'}`;
+      const aCells = accStr.map(b => `<td class="bits">${b}</td>`).join('');
+      const qCells = qStr  .map(b => `<td class="bits">${b}</td>`).join('');
+      rows += `<tr data-idx="${i}">
+        <td>${label}</td>
+        <td><span class="type-dot" style="background:${TYPE_COLOR[s.typeKey]}"></span>${TYPE_LABEL[s.typeKey]}</td>
+        ${aCells}${qCells}
+        <td class="bits">${s.q0}</td>
+        <td class="remark-cell">${s.remark}</td>
+      </tr>`;
+    });
+    els.tableBody.innerHTML = rows;
+    els.tableBody.querySelectorAll('tr').forEach(tr => {
+      tr.addEventListener('click', () => {
+        IDX = parseInt(tr.dataset.idx, 10);
+        renderStep();
+      });
+    });
+  }
+
+  /* =====================================================================
+     RENDER: REGISTER STEP
+     ===================================================================== */
+  function renderStep(){
+    const { steps, n } = RESULT;
+    const step = steps[IDX];
+    const prev = IDX > 0 ? steps[IDX - 1] : null;
+
+    const accStr     = bstr(step.accBits, n);
+    const qStr       = bstr(step.qBits,   n);
+    const prevAccStr = prev ? bstr(prev.accBits, n) : null;
+    const prevQStr   = prev ? bstr(prev.qBits,   n) : null;
+
+    /* Accumulator group ------------------------------------------------ */
+    let accCells = '';
+    for (let p = n; p >= 1; p--){
+      const idx     = n - p;
+      const val     = accStr[idx];
+      const changed = prev && prevAccStr[idx] !== val;
+      const isSign  = (p === n);   // MSB = sign bit in two's complement
+      accCells += `<div class="bit-col">
+        <span class="bit-tag">A${sub(p)}</span>
+        <div class="bit${changed ? ' bit-changed' : ''}${isSign ? ' sign' : ''}">${val}</div>
+      </div>`;
+    }
+
+    /* Multiplier group ------------------------------------------------- */
+    let qCells = '';
+    for (let p = n; p >= 1; p--){
+      const idx       = n - p;
+      const val       = qStr[idx];
+      const changed   = prev && prevQStr[idx] !== val;
+      const highlight = (step.kind === 'op' && p === 1);  // Q₁ is the decision bit
+      qCells += `<div class="bit-col">
+        <span class="bit-tag">Q${sub(p)}</span>
+        <div class="bit${changed ? ' bit-changed' : ''}${highlight ? ' q1q0' : ''}"
+             style="${highlight ? `--hl-color:${TYPE_COLOR[step.typeKey]}` : ''}">${val}</div>
+      </div>`;
+    }
+
+    /* Q₀ extra bit ----------------------------------------------------- */
+    const q0Changed   = prev && prev.q0 !== step.q0;
+    const q0Highlight = step.kind === 'op';
+    const q0Cell = `<div class="bit-col">
+      <span class="bit-tag">Q₀</span>
+      <div class="bit${q0Changed ? ' bit-changed' : ''}${q0Highlight ? ' q1q0' : ''}"
+           style="${q0Highlight ? `--hl-color:${TYPE_COLOR[step.typeKey]}` : ''}">${step.q0}</div>
+    </div>`;
+
+    /* Signed decimal display ------------------------------------------- */
+    const accDec = u2s(step.accBits, n);
+    const qDec   = u2s(step.qBits,   n);
+
+    els.registerStrip.innerHTML = `
+      <div class="reg-group">
+        <span class="group-label">Accumulator · A</span>
+        <div class="bit-row">${accCells}</div>
+        <span class="reg-dec">signed: ${accDec}</span>
+      </div>
+      <div class="reg-group">
+        <span class="group-label">Multiplier · Q</span>
+        <div class="bit-row">${qCells}</div>
+        <span class="reg-dec">signed: ${qDec}</span>
+      </div>
+      <div class="reg-group">
+        <span class="group-label">Extra bit</span>
+        <div class="bit-row">${q0Cell}</div>
+        <span class="reg-dec">&nbsp;</span>
+      </div>
+    `;
+
+    els.shiftRail.classList.toggle('active', step.kind === 'shift');
+
+    els.remark.style.setProperty('--type-color', TYPE_COLOR[step.typeKey]);
+    els.remarkBadge.textContent = TYPE_LABEL[step.typeKey];
+    els.remarkText.textContent  = step.remark;
+
+    els.prevBtn.disabled      = IDX === 0;
+    els.nextBtn.disabled      = IDX === steps.length - 1;
+    els.stepIndicator.textContent = `Step ${IDX} of ${steps.length - 1}`;
+
+    els.tableBody.querySelectorAll('tr').forEach(tr => {
+      tr.classList.toggle('current', parseInt(tr.dataset.idx, 10) === IDX);
+    });
+    const currentRow = els.tableBody.querySelector('tr.current');
+    if (currentRow) currentRow.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+    if (IDX === steps.length - 1) stopPlay();
+  }
+
+  /* =====================================================================
+     NAV & PLAYBACK
+     ===================================================================== */
+  function next(){
+    if (!RESULT) return;
+    if (IDX < RESULT.steps.length - 1){ IDX++; renderStep(); }
+  }
+  function prev(){
+    if (!RESULT) return;
+    if (IDX > 0){ IDX--; renderStep(); }
+  }
+  function reset(){
+    if (!RESULT) return;
+    stopPlay();
+    IDX = 0;
+    renderStep();
+  }
+  function stopPlay(){
+    PLAYING = false;
+    els.playBtn.textContent = '▶ Auto';
+    if (TIMER){ clearInterval(TIMER); TIMER = null; }
+  }
+  function togglePlay(){
+    if (!RESULT) return;
+    if (PLAYING){ stopPlay(); return; }
+    PLAYING = true;
+    els.playBtn.textContent = '⏸ Pause';
+    TIMER = setInterval(() => {
+      if (!RESULT || IDX >= RESULT.steps.length - 1){ stopPlay(); return; }
+      next();
+    }, 900);
+  }
+
+  els.runBtn  .addEventListener('click', run);
+  els.prevBtn .addEventListener('click', prev);
+  els.nextBtn .addEventListener('click', next);
+  els.resetBtn.addEventListener('click', reset);
+  els.playBtn .addEventListener('click', togglePlay);
+
+  document.addEventListener('keydown', e => {
+    if (document.activeElement === els.inputA || document.activeElement === els.inputB) return;
+    if (e.key === 'ArrowRight') next();
+    if (e.key === 'ArrowLeft')  prev();
+  });
+
+  // Default run with a negative-number example: −7 × 3 = −21
+  run();
+</script>
+</body>
+</html>
